@@ -94,6 +94,7 @@
   <button id="uploadBtn" type="button">⬆ Upload GLB</button>
   <button class="sample" type="button" data-model="../assets/models/football.glb" data-name="Football">⚽ Football</button>
   <button class="sample" type="button" data-model="../assets/models/ctb-bus.glb" data-name="CTB Bus">🚌 CTB Bus</button>
+  <button class="sample" type="button" data-model="../assets/models/ctb-bus-new.glb" data-name="New CTB Bus">🚌 New CTB Bus</button>
   <button class="sample" type="button" data-model="../assets/models/car.glb" data-name="Car">🚗 Car</button>
   <div id="info">Loading sample…</div>
 </header>
@@ -274,7 +275,7 @@ function installModel(gltf,name,bytes){
 var loader=new THREE.GLTFLoader();
 function loadSample(url,name){
   setLoading(name,0);
-  var SIZES={"Football":2442980,"CTB Bus":11290324,"Car":10000100};
+  var SIZES={"Football":2442980,"CTB Bus":11290324,"New CTB Bus":11637128,"Car":10000100};
   loader.load(url,function(gltf){ installModel(gltf,name,SIZES[name]||null); },function(ev){
     if(ev.total)setLoading(name,ev.loaded/ev.total*100);
     else setLoading(name,null);
