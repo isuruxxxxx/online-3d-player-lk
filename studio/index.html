@@ -317,16 +317,32 @@ function installModel(gltf,name,bytes){
 }
 
 var loader=new THREE.GLTFLoader();
+var loadToken=0;
 function loadSample(url,name){
+  var token=++loadToken;
   setLoading(name,0);
   var SIZES={"Football":2442980,"CTB Bus":11290324,"New CTB Bus":11637128,"Car":10000100,"Coastal Part 01 Bolt":1227756,"Coastal Part 02 Clip":1204929,"Coastal Part 03 Lamp Horn":3067031,"Coastal Part 04 Buffer":3095647,"Coastal Part 05 Bogie":6964439};
-  loader.load(url,function(gltf){ installModel(gltf,name,SIZES[name]||null); },function(ev){
+  loader.load(url,function(gltf){
+    if(token!==loadToken)return; /* a newer model was picked; ignore this stale load */
+    installModel(gltf,name,SIZES[name]||null);
+  },function(ev){
+    if(token!==loadToken)return;
     if(ev.total)setLoading(name,ev.loaded/ev.total*100);
     else setLoading(name,null);
   },function(err){
+    if(token!==loadToken)return;
     hideLoading(); toast("Could not load "+name+". "+(err&&err.message?err.message:""));
   });
 }
+/* inbuilt GLB buttons: switch model on click (paths are relative to /studio/,
+   so ../assets/models/... resolves to the site-root assets folder) */
+document.querySelectorAll(".sample").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll(".sample").forEach(function(x){x.classList.remove("on")});
+    b.classList.add("on");
+    loadSample(b.getAttribute("data-model"),b.getAttribute("data-name"));
+  };
+});
 
 /* ---------- auto tour ---------- */
 function P(x,y,z){return new THREE.Vector3(x,y,z)}
