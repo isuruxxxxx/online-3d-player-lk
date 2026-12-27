@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>3D Studio — GLB Auto Tour</title>
+<title>3D Studio — Inbuilt GLB Video Render</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16;color:#f2f5f9;
@@ -22,7 +22,22 @@
   #top>*{pointer-events:auto}
   #brand{font-weight:900;font-size:20px;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.6);margin-right:2px}
   #brand span{color:#ffb400}
-  #uploadBtn{background:#ffb400;color:#14100a;border-color:#ffb400;font-size:16px;padding:12px 18px}
+  #libLabel{background:#ffb400;color:#14100a;border-radius:14px;font-size:15px;padding:12px 14px;font-weight:900}
+  #renderPanel{position:fixed;right:12px;top:calc(118px + env(safe-area-inset-top,0px));z-index:12;width:min(88vw,330px);
+    background:rgba(10,15,24,.9);border:1px solid rgba(255,180,0,.55);border-radius:18px;padding:12px;backdrop-filter:blur(10px)}
+  #renderPanel h3{margin:0 0 8px;font-size:17px;color:#ffd25e}
+  #renderPanel label{display:block;font-size:12px;font-weight:700;margin:7px 0 3px;color:#c9d6e8}
+  #renderPanel select,#renderPanel input[type=number]{width:100%;min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.25);
+    background:#162236;color:#fff;padding:8px;font:inherit}
+  #renderPanel input[type=file]{width:100%;font-size:12px;color:#dbe6f5}
+  #renderBtn{width:100%;margin-top:10px;background:linear-gradient(180deg,#ff5a5a,#d81b3a);border:none;color:#fff;font-size:19px;min-height:58px}
+  #renderBtn:disabled{opacity:.55}
+  #renderStatus{font-size:13px;margin-top:8px;line-height:1.4}
+  #renderBarOuter{height:12px;background:#26334a;border-radius:99px;overflow:hidden;margin-top:6px;display:none}
+  #renderBar{height:100%;width:0%;background:#ff4040}
+  #downloadVideo{display:none;margin-top:9px;background:#12b76a;color:#fff;text-align:center;padding:13px;border-radius:13px;font-weight:900;text-decoration:none}
+  #renderToggle{position:fixed;right:12px;top:calc(70px + env(safe-area-inset-top,0px));z-index:13;background:#d81b3a;border-color:#ff7a90}
+  @media (max-width:640px){#renderPanel{top:calc(150px + env(safe-area-inset-top,0px))}}
   .sample{font-size:14px}
   #info{margin-left:auto;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;
     padding:8px 12px;font-size:13px;line-height:1.45;max-width:min(46vw,360px);backdrop-filter:blur(8px)}
@@ -77,7 +92,6 @@
     #info{order:10;flex-basis:100%;max-width:none;margin-left:0;font-size:11.5px;padding:6px 10px}
     #brand{font-size:17px}
     .sample{padding:10px 10px;font-size:13px}
-    #uploadBtn{font-size:15px;padding:12px 14px}
     #segs button{font-size:9.5px}
     .big{min-width:54px;min-height:60px;font-size:13px;padding:8px 6px}
     #playBtn{min-height:70px;font-size:26px}
@@ -91,15 +105,47 @@
 
 <header id="top">
   <div id="brand">3D <span>Studio</span></div>
-  <button id="uploadBtn" type="button">⬆ Upload GLB</button>
+  <div id="libLabel">📦 Inbuilt GLBs</div>
   <button class="sample" type="button" data-model="../assets/models/football.glb" data-name="Football">⚽ Football</button>
   <button class="sample" type="button" data-model="../assets/models/ctb-bus.glb" data-name="CTB Bus">🚌 CTB Bus</button>
   <button class="sample" type="button" data-model="../assets/models/ctb-bus-new.glb" data-name="New CTB Bus">🚌 New CTB Bus</button>
   <button class="sample" type="button" data-model="../assets/models/car.glb" data-name="Car">🚗 Car</button>
-  <div id="info">Loading sample…</div>
+  <button class="sample" type="button" data-model="../assets/models/coastal-part01-bolt.glb" data-name="Coastal Part 01 Bolt">🔩 Part 01 Bolt</button>
+  <button class="sample" type="button" data-model="../assets/models/coastal-part02-clip.glb" data-name="Coastal Part 02 Clip">🛤 Part 02 Clip</button>
+  <button class="sample" type="button" data-model="../assets/models/coastal-part03-lamp-horn.glb" data-name="Coastal Part 03 Lamp Horn">💡 Part 03 Lamp</button>
+  <button class="sample" type="button" data-model="../assets/models/coastal-part04-buffer.glb" data-name="Coastal Part 04 Buffer">🚂 Part 04 Buffer</button>
+  <button class="sample" type="button" data-model="../assets/models/coastal-part05-bogie.glb" data-name="Coastal Part 05 Bogie">⚙️ Part 05 Bogie</button>
+  <div id="info">Loading inbuilt GLB…</div>
 </header>
+<button id="renderToggle" type="button">🎬 Video Render</button>
+<section id="renderPanel">
+  <h3>🎬 GLB → Video Render</h3>
+  <label>Animation script</label>
+  <select id="scriptSel">
+    <option value="macro">Macro cuts — close shots every 2.5s</option>
+    <option value="tour">Auto tour — orbit / drone / front / side</option>
+    <option value="orbit">Orbit — smooth full circle</option>
+    <option value="detail">Close detail — slow push-in</option>
+  </select>
+  <label>Duration (seconds)</label><input id="durIn" type="number" min="3" max="120" value="20">
+  <label>FPS</label>
+  <select id="fpsSel"><option>24</option><option selected>30</option><option>60</option></select>
+  <label>Resolution</label>
+  <select id="resSel">
+    <option value="720x1280">720×1280 Portrait</option>
+    <option value="1080x1920" selected>1080×1920 Full HD Portrait</option>
+    <option value="1280x720">1280×720 Landscape</option>
+    <option value="1920x1080">1920×1080 Full HD Landscape</option>
+  </select>
+  <label>Narrator audio (optional)</label><input id="narrFile" type="file" accept="audio/*">
+  <label>SFX audio (optional, loops)</label><input id="sfxFile" type="file" accept="audio/*">
+  <button id="renderBtn" type="button">🔴 RENDER VIDEO</button>
+  <div id="renderBarOuter"><div id="renderBar"></div></div>
+  <div id="renderStatus">Pick an inbuilt GLB, choose script, press RENDER. Video downloads as WebM (browser render).</div>
+  <a id="downloadVideo" href="#" download="3d-studio-render.webm">⬇ Download Video</a>
+</section>
 
-<div id="hint">Drag to look around · Pinch / scroll to zoom · Drop a .glb file anywhere</div>
+<div id="hint">Inbuilt GLB library · Drag to look · Pinch zoom · 🎬 Video Render = GLB to video</div>
 <div id="chapter"><div class="name"></div><div class="sub"></div></div>
 
 <div id="deck">
@@ -125,9 +171,7 @@
   <div id="barOuter"><div id="bar"></div></div>
   <div id="loadPct">0%</div>
 </div></div>
-<div id="drop">Drop your GLB file here</div>
 <div id="toast"></div>
-<input id="file" type="file" accept=".glb,.gltf,model/gltf-binary" hidden>
 
 <script>
 (function(){
@@ -275,7 +319,7 @@ function installModel(gltf,name,bytes){
 var loader=new THREE.GLTFLoader();
 function loadSample(url,name){
   setLoading(name,0);
-  var SIZES={"Football":2442980,"CTB Bus":11290324,"New CTB Bus":11637128,"Car":10000100};
+  var SIZES={"Football":2442980,"CTB Bus":11290324,"New CTB Bus":11637128,"Car":10000100,"Coastal Part 01 Bolt":1227756,"Coastal Part 02 Clip":1204929,"Coastal Part 03 Lamp Horn":3067031,"Coastal Part 04 Buffer":3095647,"Coastal Part 05 Bogie":6964439};
   loader.load(url,function(gltf){ installModel(gltf,name,SIZES[name]||null); },function(ev){
     if(ev.total)setLoading(name,ev.loaded/ev.total*100);
     else setLoading(name,null);
@@ -283,42 +327,6 @@ function loadSample(url,name){
     hideLoading(); toast("Could not load "+name+". "+(err&&err.message?err.message:""));
   });
 }
-function loadFile(file){
-  if(!file)return;
-  if(!/\.(glb|gltf)$/i.test(file.name)){toast("Please choose a .glb file");return}
-  setLoading(file.name,0);
-  var reader=new FileReader();
-  reader.onprogress=function(ev){if(ev.lengthComputable)setLoading(file.name,ev.loaded/ev.total*55)};
-  reader.onload=function(){
-    setLoading(file.name,70);
-    loader.parse(reader.result,"",function(gltf){
-      setLoading(file.name,100);
-      installModel(gltf,file.name,file.size);
-    },function(err){
-      hideLoading();
-      toast("Could not open "+file.name+" — is it a valid GLB? "+(err&&err.message?err.message:""));
-    });
-  };
-  reader.onerror=function(){hideLoading();toast("Could not read that file")};
-  reader.readAsArrayBuffer(file);
-}
-
-$("uploadBtn").onclick=function(){$("file").click()};
-$("file").addEventListener("change",function(){loadFile(this.files[0]);this.value=""});
-document.querySelectorAll(".sample").forEach(function(b){
-  b.onclick=function(){loadSample(b.dataset.model,b.dataset.name)};
-});
-["dragenter","dragover"].forEach(function(ev){
-  addEventListener(ev,function(e){e.preventDefault();$("drop").classList.add("show")});
-});
-["dragleave","drop"].forEach(function(ev){
-  addEventListener(ev,function(e){e.preventDefault();
-    if(ev==="drop"||e.relatedTarget===null)$("drop").classList.remove("show")});
-});
-addEventListener("drop",function(e){
-  var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
-  if(f)loadFile(f);
-});
 
 /* ---------- auto tour ---------- */
 function P(x,y,z){return new THREE.Vector3(x,y,z)}
@@ -392,7 +400,7 @@ function goChapter(i){
   showChapter(); updateSegs();
 }
 function startTour(){
-  if(!model){toast("Upload a GLB or pick a sample first");return}
+  if(!model){toast("Pick an inbuilt GLB first");return}
   tour.playing=true; tour.paused=false;
   controls.autoRotate=false; $("spinBtn").classList.remove("on");
   if(tour.time===0&&tour.blend>=1){tour.fromPos=camera.position.clone();
@@ -434,6 +442,112 @@ renderer.domElement.addEventListener("pointerdown",function(){
   if(tour.playing&&!tour.paused){tour.paused=true;updatePlayBtn();
     toast("Tour paused — drag to look around, ▶ RESUME to continue")}
 });
+
+
+/* ---------- GLB -> VIDEO RENDER (like Android render app) ---------- */
+var rendering=false;
+$("renderToggle").onclick=function(){
+  var p=$("renderPanel"); p.style.display=(p.style.display==="none")?"block":"none";
+};
+function scriptPose(kind,t){
+  // t 0..1, returns {pos,tgt}
+  if(kind==="orbit"){
+    var a=35+t*360; return{pos:polar(a,radius*2.5,center.y+radius*0.65),tgt:center.clone()};
+  }
+  if(kind==="detail"){
+    var a2=-40+t*200,d=radius*(1.7-0.55*t);
+    return{pos:polar(a2,d,center.y+radius*0.15),tgt:center.clone()};
+  }
+  if(kind==="tour"){
+    var total=0; CHAPTERS.forEach(function(c){total+=c.dur});
+    var tt=t*total,acc=0;
+    for(var i=0;i<CHAPTERS.length;i++){
+      if(tt<=acc+CHAPTERS[i].dur||i===CHAPTERS.length-1)
+        return CHAPTERS[i].pose(Math.min(1,Math.max(0,(tt-acc)/CHAPTERS[i].dur)));
+      acc+=CHAPTERS[i].dur;
+    }
+  }
+  // macro: hard cut every 2.5s of a 20s base, scaled by t
+  var shots=8, idx=Math.min(shots-1,Math.floor(t*shots)), lt=t*shots-idx;
+  var angles=[25,70,-35,110,160,-90,45,20], dists=[1.35,1.15,1.5,1.2,1.6,1.25,1.8,2.5];
+  var heights=[0.25,0.45,0.1,0.35,0.55,0.2,0.7,0.65];
+  var ang=angles[idx]+lt*28, dist=radius*dists[idx]*(1.08-0.16*lt);
+  return{pos:polar(ang,dist,center.y+radius*heights[idx]),tgt:center.clone()};
+}
+async function audioTrack(file,ctx,dest,loop,gainVal){
+  if(!file)return null;
+  var buf=await ctx.decodeAudioData(await file.arrayBuffer());
+  var src=ctx.createBufferSource(); src.buffer=buf; src.loop=!!loop;
+  var g=ctx.createGain(); g.gain.value=gainVal;
+  src.connect(g); g.connect(dest); return src;
+}
+$("renderBtn").onclick=async function(){
+  if(rendering)return;
+  if(!model){toast("Pick an inbuilt GLB first");return}
+  if(!window.MediaRecorder||!renderer.domElement.captureStream){
+    toast("This browser cannot record video. Use Chrome.");return}
+  var dur=Math.max(3,Math.min(120,+$("durIn").value||20));
+  var fps=+$("fpsSel").value||30;
+  var res=$("resSel").value.split("x"), W=+res[0], H=+res[1];
+  var kind=$("scriptSel").value;
+  rendering=true; stopTour(true);
+  var btn=$("renderBtn"); btn.disabled=true; btn.textContent="🔴 RENDERING…";
+  $("downloadVideo").style.display="none";
+  $("renderBarOuter").style.display="block"; $("renderBar").style.width="0%";
+  var oldW=innerWidth, oldH=innerHeight, oldPR=renderer.getPixelRatio();
+  renderer.setPixelRatio(1); renderer.setSize(W,H,false);
+  renderer.domElement.style.width="100vw"; renderer.domElement.style.height="100vh";
+  renderer.domElement.style.objectFit="contain"; renderer.domElement.style.background="#000";
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+  var stream=renderer.domElement.captureStream(fps);
+  var actx=null, sources=[];
+  try{
+    var nf=$("narrFile").files[0], sf=$("sfxFile").files[0];
+    if(nf||sf){
+      actx=new (window.AudioContext||window.webkitAudioContext)();
+      var dest=actx.createMediaStreamDestination();
+      var n=await audioTrack(nf,actx,dest,false,1.0); if(n)sources.push(n);
+      var x=await audioTrack(sf,actx,dest,true,0.7); if(x)sources.push(x);
+      dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
+    }
+  }catch(e){toast("Audio could not load — rendering video only")}
+  var mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]
+    .filter(function(m){return MediaRecorder.isTypeSupported(m)})[0]||"";
+  var rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:12000000});
+  var chunks=[]; rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+  var done=new Promise(function(r){rec.onstop=r});
+  rec.start(250); sources.forEach(function(s){try{s.start()}catch(e){}});
+  var t0=performance.now();
+  await new Promise(function(resolve){
+    function step(){
+      var el=(performance.now()-t0)/1000, t=Math.min(1,el/dur);
+      var pose=scriptPose(kind,t);
+      camera.position.copy(pose.pos); controls.target.copy(pose.tgt);
+      camera.lookAt(controls.target);
+      if(mixer)mixer.update(1/fps);
+      renderer.render(scene,camera);
+      $("renderBar").style.width=(t*100)+"%";
+      $("renderStatus").textContent="Rendering "+modelName+" — "+el.toFixed(1)+"s / "+dur+"s · "+W+"×"+H+" · "+fps+" FPS";
+      if(t<1)requestAnimationFrame(step); else resolve();
+    }
+    step();
+  });
+  rec.stop(); await done;
+  sources.forEach(function(s){try{s.stop()}catch(e){}});
+  if(actx)actx.close();
+  var ext=(mime.indexOf("mp4")>=0)?"mp4":"webm";
+  var blob=new Blob(chunks,{type:mime||"video/webm"});
+  var url=URL.createObjectURL(blob);
+  var dl=$("downloadVideo");
+  dl.href=url; dl.download=(modelName||"3d-studio").replace(/[^a-z0-9]+/gi,"-")+"-render."+ext;
+  dl.textContent="⬇ Download Video ("+fmtBytes(blob.size)+")";
+  dl.style.display="block";
+  $("renderStatus").textContent="✅ Render done: "+dur+"s · "+W+"×"+H+" · "+fps+" FPS · "+fmtBytes(blob.size)+" · "+ext.toUpperCase();
+  renderer.setPixelRatio(oldPR); renderer.setSize(oldW,oldH);
+  renderer.domElement.style.width="";renderer.domElement.style.height="";
+  camera.aspect=oldW/oldH; camera.updateProjectionMatrix(); homeView();
+  btn.disabled=false; btn.textContent="🔴 RENDER VIDEO"; rendering=false;
+};
 
 /* ---------- tools ---------- */
 $("spinBtn").onclick=function(){
