@@ -1,646 +1,275 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
-<title>3D Studio — Inbuilt GLB Video Render</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>3D Studio — GLB Video Render</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16;color:#f2f5f9;
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  #stage{position:fixed;inset:0}
-  #stage canvas{display:block;touch-action:none}
-  button{font:inherit;color:inherit;background:rgba(20,28,42,.88);border:1px solid rgba(255,255,255,.18);
-    border-radius:14px;min-height:48px;padding:10px 14px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)}
-  button:active{transform:scale(.97)}
-  button.on{background:#ffb400;color:#14100a;border-color:#ffb400}
-  /* top bar */
-  #top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
-    padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;pointer-events:none}
-  #top>*{pointer-events:auto}
-  #brand{font-weight:900;font-size:20px;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.6);margin-right:2px}
-  #brand span{color:#ffb400}
-  #libLabel{background:#ffb400;color:#14100a;border-radius:14px;font-size:15px;padding:12px 14px;font-weight:900}
-  #renderPanel{position:fixed;right:12px;top:calc(118px + env(safe-area-inset-top,0px));z-index:12;width:min(88vw,330px);
-    background:rgba(10,15,24,.9);border:1px solid rgba(255,180,0,.55);border-radius:18px;padding:12px;backdrop-filter:blur(10px)}
-  #renderPanel h3{margin:0 0 8px;font-size:17px;color:#ffd25e}
-  #renderPanel label{display:block;font-size:12px;font-weight:700;margin:7px 0 3px;color:#c9d6e8}
-  #renderPanel select,#renderPanel input[type=number]{width:100%;min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.25);
-    background:#162236;color:#fff;padding:8px;font:inherit}
-  #renderPanel input[type=file]{width:100%;font-size:12px;color:#dbe6f5}
-  #renderBtn{width:100%;margin-top:10px;background:linear-gradient(180deg,#ff5a5a,#d81b3a);border:none;color:#fff;font-size:19px;min-height:58px}
-  #renderBtn:disabled{opacity:.55}
-  #renderStatus{font-size:13px;margin-top:8px;line-height:1.4}
-  #renderBarOuter{height:12px;background:#26334a;border-radius:99px;overflow:hidden;margin-top:6px;display:none}
-  #renderBar{height:100%;width:0%;background:#ff4040}
-  #downloadVideo{display:none;margin-top:9px;background:#12b76a;color:#fff;text-align:center;padding:13px;border-radius:13px;font-weight:900;text-decoration:none}
-  #renderToggle{position:fixed;right:12px;top:calc(70px + env(safe-area-inset-top,0px));z-index:13;background:#d81b3a;border-color:#ff7a90}
-  @media (max-width:640px){#renderPanel{top:calc(150px + env(safe-area-inset-top,0px))}}
-  .sample{font-size:14px}
-  #info{margin-left:auto;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;
-    padding:8px 12px;font-size:13px;line-height:1.45;max-width:min(46vw,360px);backdrop-filter:blur(8px)}
-  #info b{color:#ffd25e}
-  /* chapter label */
-  #chapter{position:fixed;left:0;right:0;bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    z-index:9;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
-  #chapter.show{opacity:1}
-  #chapter .name{font-size:clamp(26px,6vw,44px);font-weight:900;text-shadow:0 3px 18px rgba(0,0,0,.75)}
-  #chapter .sub{font-size:15px;color:#dbe6f5;text-shadow:0 2px 10px rgba(0,0,0,.8)}
-  /* bottom deck */
-  #deck{position:fixed;left:0;right:0;bottom:0;z-index:10;
-    padding:8px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    background:linear-gradient(transparent,rgba(5,8,13,.82) 32%)}
-  #segs{display:flex;gap:5px;margin-bottom:8px}
-  #segs button{flex:1;min-height:38px;padding:4px 2px;font-size:11px;border-radius:9px;position:relative;overflow:hidden;
-    background:rgba(20,28,42,.75);color:#c9d6e8}
-  #segs button .fill{position:absolute;inset:0;width:0%;background:rgba(255,180,0,.45)}
-  #segs button .lbl{position:relative}
-  #segs button.active{color:#fff;border-color:#ffb400}
-  #mainRow{display:flex;gap:10px;align-items:center;justify-content:center}
-  #playBtn{width:min(46vw,260px);min-height:76px;font-size:30px;font-weight:900;letter-spacing:.04em;
-    background:linear-gradient(180deg,#ffc933,#ff9d00);color:#1a1200;border:none;border-radius:22px;
-    box-shadow:0 10px 34px rgba(255,157,0,.45)}
-  #playBtn.playing{background:linear-gradient(180deg,#3ddc84,#12b76a);box-shadow:0 10px 34px rgba(18,183,106,.4)}
-  .big{min-width:64px;min-height:64px;font-size:15px;border-radius:18px}
-  #toolRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:9px}
-  #toolRow button{min-height:44px;font-size:14px;padding:8px 12px}
-  #speedWrap{display:flex;align-items:center;gap:8px;background:rgba(20,28,42,.88);border:1px solid rgba(255,255,255,.18);
-    border-radius:14px;padding:6px 12px;min-height:44px;font-size:14px;font-weight:700}
-  #speed{width:110px;accent-color:#ffb400;height:32px}
-  /* loading + drop + error */
-  #loader{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-    background:rgba(5,8,13,.55);backdrop-filter:blur(3px)}
-  #loader.show{display:flex}
-  #loader .card{background:#131c2c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:26px 30px;
-    width:min(86vw,380px);text-align:center}
-  #loadName{font-weight:800;margin-bottom:14px;word-break:break-all}
-  #barOuter{height:16px;background:#26334a;border-radius:99px;overflow:hidden}
-  #bar{height:100%;width:0%;background:linear-gradient(90deg,#ffb400,#ff7a00);transition:width .15s}
-  #loadPct{margin-top:10px;font-size:20px;font-weight:900;color:#ffd25e}
-  #drop{position:fixed;inset:14px;z-index:40;display:none;align-items:center;justify-content:center;
-    border:4px dashed #ffb400;border-radius:28px;background:rgba(10,14,22,.78);font-size:clamp(24px,6vw,42px);
-    font-weight:900;text-align:center;pointer-events:none;padding:20px}
-  #drop.show{display:flex}
-  #toast{position:fixed;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:50;
-    background:#7a1616;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;display:none;
-    max-width:92vw;text-align:center}
-  #hint{position:fixed;left:12px;bottom:calc(200px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    z-index:8;font-size:13px;color:#c9d6e8;text-shadow:0 2px 8px #000;pointer-events:none;max-width:60vw}
-  @media (max-width:640px){
-    #info{order:10;flex-basis:100%;max-width:none;margin-left:0;font-size:11.5px;padding:6px 10px}
-    #brand{font-size:17px}
-    .sample{padding:10px 10px;font-size:13px}
-    #segs button{font-size:9.5px}
-    .big{min-width:54px;min-height:60px;font-size:13px;padding:8px 6px}
-    #playBtn{min-height:70px;font-size:26px}
-    #chapter{bottom:calc(238px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-    #hint{display:none}
-  }
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0f14;color:#e8eef4;font-family:Arial,Helvetica,sans-serif}
+header{padding:14px 16px;background:#101722;border-bottom:2px solid #d9a441}
+header h1{font-size:20px}header p{font-size:12px;color:#9fb2c3;margin-top:3px}
+main{max-width:760px;margin:0 auto;padding:12px}
+#viewWrap{background:#000;border:1px solid #2a3644;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;max-height:62vh;background:#101418}
+.panel{background:#121a24;border:1px solid #263444;border-radius:12px;padding:14px;margin-top:12px}
+.panel h2{font-size:15px;color:#ffd94d;margin-bottom:10px}
+.slot{display:block;background:#0d141d;border:1px dashed #3a4c60;border-radius:10px;padding:12px;margin-bottom:10px;cursor:pointer}
+.slot b{display:block;font-size:14px}.slot span{font-size:12px;color:#9fb2c3;word-break:break-all}
+.slot input{display:none}
+.slot.filled{border-color:#d9a441;border-style:solid}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row label{flex:1;min-width:130px;font-size:12px;color:#9fb2c3}
+select,input[type=number]{width:100%;margin-top:5px;padding:10px;border-radius:8px;border:1px solid #33465a;background:#0d141d;color:#fff;font-size:15px}
+#renderBtn{width:100%;padding:16px;margin-top:14px;border:0;border-radius:12px;background:#c62828;color:#fff;font-size:18px;font-weight:900;cursor:pointer}
+#renderBtn:disabled{background:#555;cursor:wait}
+#stopBtn{width:100%;padding:12px;margin-top:8px;border:0;border-radius:12px;background:#37474f;color:#fff;font-size:15px;font-weight:700;display:none;cursor:pointer}
+#barWrap{height:14px;background:#0d141d;border-radius:8px;overflow:hidden;margin-top:12px;display:none}
+#bar{height:100%;width:0%;background:#d9a441}
+#status{font-size:13px;color:#cfe0ee;margin-top:10px;min-height:18px;word-break:break-word}
+#dl{display:none;text-align:center;margin-top:12px;padding:15px;border-radius:12px;background:#2e7d32;color:#fff;font-weight:900;text-decoration:none;font-size:16px}
+.note{font-size:12px;color:#8fa5b8;line-height:1.5;margin-top:10px}
+video{width:100%;margin-top:12px;border-radius:10px;display:none}
 </style>
 </head>
 <body>
-<div id="stage"></div>
-
-<header id="top">
-  <div id="brand">3D <span>Studio</span></div>
-  <div id="libLabel">📦 Inbuilt GLBs</div>
-  <button class="sample" type="button" data-model="../assets/models/football.glb" data-name="Football">⚽ Football</button>
-  <button class="sample" type="button" data-model="../assets/models/ctb-bus.glb" data-name="CTB Bus">🚌 CTB Bus</button>
-  <button class="sample" type="button" data-model="../assets/models/ctb-bus-new.glb" data-name="New CTB Bus">🚌 New CTB Bus</button>
-  <button class="sample" type="button" data-model="../assets/models/car.glb" data-name="Car">🚗 Car</button>
-  <button class="sample" type="button" data-model="../assets/models/coastal-part01-bolt.glb" data-name="Coastal Part 01 Bolt">🔩 Part 01 Bolt</button>
-  <button class="sample" type="button" data-model="../assets/models/coastal-part02-clip.glb" data-name="Coastal Part 02 Clip">🛤 Part 02 Clip</button>
-  <button class="sample" type="button" data-model="../assets/models/coastal-part03-lamp-horn.glb" data-name="Coastal Part 03 Lamp Horn">💡 Part 03 Lamp</button>
-  <button class="sample" type="button" data-model="../assets/models/coastal-part04-buffer.glb" data-name="Coastal Part 04 Buffer">🚂 Part 04 Buffer</button>
-  <button class="sample" type="button" data-model="../assets/models/coastal-part05-bogie.glb" data-name="Coastal Part 05 Bogie">⚙️ Part 05 Bogie</button>
-  <div id="info">Loading inbuilt GLB…</div>
-</header>
-<button id="renderToggle" type="button">🎬 Video Render</button>
-<section id="renderPanel">
-  <h3>🎬 GLB → Video Render</h3>
-  <label>Animation script</label>
-  <select id="scriptSel">
-    <option value="macro">Macro cuts — close shots every 2.5s</option>
-    <option value="tour">Auto tour — orbit / drone / front / side</option>
-    <option value="orbit">Orbit — smooth full circle</option>
-    <option value="detail">Close detail — slow push-in</option>
-  </select>
-  <label>Duration (seconds)</label><input id="durIn" type="number" min="3" max="120" value="20">
-  <label>FPS</label>
-  <select id="fpsSel"><option>24</option><option selected>30</option><option>60</option></select>
-  <label>Resolution</label>
-  <select id="resSel">
-    <option value="720x1280">720×1280 Portrait</option>
-    <option value="1080x1920" selected>1080×1920 Full HD Portrait</option>
-    <option value="1280x720">1280×720 Landscape</option>
-    <option value="1920x1080">1920×1080 Full HD Landscape</option>
-  </select>
-  <label>Narrator audio (optional)</label><input id="narrFile" type="file" accept="audio/*">
-  <label>SFX audio (optional, loops)</label><input id="sfxFile" type="file" accept="audio/*">
-  <button id="renderBtn" type="button">🔴 RENDER VIDEO</button>
-  <div id="renderBarOuter"><div id="renderBar"></div></div>
-  <div id="renderStatus">Pick an inbuilt GLB, choose script, press RENDER. Video downloads as WebM (browser render).</div>
-  <a id="downloadVideo" href="#" download="3d-studio-render.webm">⬇ Download Video</a>
-</section>
-
-<div id="hint">Inbuilt GLB library · Drag to look · Pinch zoom · 🎬 Video Render = GLB to video</div>
-<div id="chapter"><div class="name"></div><div class="sub"></div></div>
-
-<div id="deck">
-  <nav id="segs" aria-label="Tour chapters"></nav>
-  <div id="mainRow">
-    <button class="big" id="prevBtn" type="button">⏮<br>Prev</button>
-    <button id="playBtn" type="button">▶ PLAY</button>
-    <button class="big" id="nextBtn" type="button">⏭<br>Next</button>
-  </div>
-  <div id="toolRow">
-    <button id="pauseBtn" type="button">⏸ Pause</button>
-    <button id="stopBtn" type="button">⏹ Stop</button>
-    <label id="speedWrap">Speed <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"> <span id="speedVal">1.0×</span></label>
-    <button id="bgBtn" type="button">🌆 Sky: Studio</button>
-    <button id="spinBtn" type="button">🔄 Auto-rotate</button>
-    <button id="shotBtn" type="button">📸 Photo</button>
-    <button id="fullBtn" type="button">⛶ Fullscreen</button>
-  </div>
+<header><h1>🎬 3D Studio — GLB Video Render</h1><p>Same as the Android Three.js GLB Render app, in the browser. Pick your files, render, download.</p></header>
+<main>
+<div id="viewWrap"><canvas id="cv" width="720" height="1280"></canvas></div>
+<div class="panel"><h2>📂 Files (from your phone storage)</h2>
+<label class="slot" id="glbSlot"><b>1. GLB slot — pick .glb file</b><span id="glbName">No GLB selected</span><input type="file" id="glbFile" accept=".glb,model/gltf-binary"></label>
+<label class="slot" id="jsSlot"><b>2. JS script slot — pick .js animation script</b><span id="jsName">No script selected (optional — slow orbit will be used)</span><input type="file" id="jsFile" accept=".js,text/javascript"></label>
+<label class="slot" id="narSlot"><b>3. Narrator audio slot — volume 100%</b><span id="narName">No narrator file (optional)</span><input type="file" id="narFile" accept="audio/*"></label>
+<label class="slot" id="sfxSlot"><b>4. SFX audio slot — volume 70%, loop ON</b><span id="sfxName">No SFX file (optional)</span><input type="file" id="sfxFile" accept="audio/*"></label>
+<p class="note">Smart/Auto SFX: <b>OFF</b> — only exact script cues (ctx.sfx / ctx.sfxOnce / sfxCues) play.</p>
 </div>
-
-<div id="loader"><div class="card">
-  <div id="loadName">Loading…</div>
-  <div id="barOuter"><div id="bar"></div></div>
-  <div id="loadPct">0%</div>
-</div></div>
-<div id="toast"></div>
-
+<div class="panel"><h2>⚙️ Render settings</h2>
+<div class="row">
+<label>Duration (seconds)<input type="number" id="dur" value="20" min="1" max="600"></label>
+<label>FPS<select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+</div>
+<div class="row" style="margin-top:10px">
+<label>Resolution<select id="res">
+<option value="540x960">540 × 960 Portrait</option>
+<option value="720x1280" selected>720 × 1280 Portrait (safe phone)</option>
+<option value="1080x1920">1080 × 1920 Portrait Full HD</option>
+<option value="1280x720">1280 × 720 Landscape</option>
+<option value="1920x1080">1920 × 1080 Landscape Full HD</option>
+<option value="1080x1080">1080 × 1080 Square</option>
+</select></label>
+</div>
+<button id="renderBtn">🔴 RENDER VIDEO</button>
+<button id="stopBtn">⏹ STOP RENDER</button>
+<div id="barWrap"><div id="bar"></div></div>
+<div id="status">Pick a GLB file to start.</div>
+<video id="outVid" controls playsinline></video>
+<a id="dl" download="3d-studio-render.webm">⬇ Download Video</a>
+<p class="note">Honest browser limit: render is realtime (a 20s video takes 20s) and output is WebM on Chrome/Android — not frame-exact MP4 like the Android app. Keep this tab open and screen on while rendering. 720×1280 / 30 FPS is the safe phone setting.</p>
+</div>
+</main>
 <script>
 (function(){
-function boot(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-function toast(msg){var t=$("toast");t.textContent=msg;t.style.display="block";
-  clearTimeout(t._h);t._h=setTimeout(function(){t.style.display="none"},4200)}
-window.addEventListener("error",function(e){toast("Error: "+(e.message||"something went wrong"))});
-
-/* ---------- renderer / scene ---------- */
-var stage=$("stage");
-var renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
-renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate=false;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.05;
-stage.appendChild(renderer.domElement);
-
-var scene=new THREE.Scene();
-var camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,0.01,5000);
-camera.position.set(6,3.4,7);
-
-var pmrem=new THREE.PMREMGenerator(renderer);
-scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
-
-var hemi=new THREE.HemisphereLight(0xdfeaff,0x2a2118,0.55); scene.add(hemi);
-var sun=new THREE.DirectionalLight(0xffffff,2.4);
-sun.position.set(6,10,4); sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004;
-scene.add(sun); scene.add(sun.target);
-var rim=new THREE.DirectionalLight(0x9fc4ff,0.9); rim.position.set(-7,4,-6); scene.add(rim);
-
-var ground=new THREE.Mesh(new THREE.CircleGeometry(1,64),
-  new THREE.ShadowMaterial({opacity:0.32}));
-ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-var disc=new THREE.Mesh(new THREE.CircleGeometry(1,64),
-  new THREE.MeshStandardMaterial({color:0x1b2638,roughness:0.95,metalness:0}));
-disc.rotation.x=-Math.PI/2; disc.position.y=-0.002; disc.receiveShadow=true; scene.add(disc);
-
-var controls=new THREE.OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true; controls.dampingFactor=0.06;
-controls.maxPolarAngle=Math.PI*0.55;
-
-/* backgrounds */
-var BGS=[
- {name:"Studio", bg:0x0b0f16, fog:0x0b0f16, disc:0x1b2638, hemi:0.55, sun:2.4},
- {name:"Sky",    bg:0x87bfe8, fog:0xbcdcf5, disc:0x5d7a52, hemi:0.95, sun:2.7},
- {name:"Sunset", bg:0x3a2340, fog:0x6b3a4a, disc:0x33222e, hemi:0.5,  sun:2.0},
- {name:"White",  bg:0xeef1f5, fog:0xeef1f5, disc:0xd7dde6, hemi:1.0,  sun:2.2}
-];
-var bgIdx=0;
-function applyBg(){
-  var b=BGS[bgIdx];
-  scene.background=new THREE.Color(b.bg);
-  scene.fog=new THREE.Fog(b.fog, 40, 260);
-  disc.material.color.setHex(b.disc);
-  hemi.intensity=b.hemi; sun.intensity=b.sun;
-  $("bgBtn").textContent="🌆 Sky: "+b.name;
-  document.body.style.background="#"+b.bg.toString(16).padStart(6,"0");
+var statusEl=$("status");
+function say(m){statusEl.textContent=m}
+var THREE=null,renderer,scene,camera,model=null,box=null,center=null;
+var scriptObj=null,scriptCode="",ctx=null,previewStart=performance.now();
+var narFile=null,sfxFile=null,rendering=false,stopFlag=false;
+var audioCtx=null,audioDest=null,sfxVol=1,firedOnce={};
+function boot(){
+ THREE=window.THREE;
+ var cv=$("cv");
+ renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+ renderer.setSize(720,1280,false);
+ renderer.shadowMap.enabled=true;
+ if(THREE.ACESFilmicToneMapping!==undefined)renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x101418);
+ camera=new THREE.PerspectiveCamera(38,720/1280,0.01,1000);
+ camera.position.set(3,2,6);camera.lookAt(0,0.6,0);
+ scene.add(new THREE.HemisphereLight(0xdfeaff,0x1a140c,0.9));
+ var sun=new THREE.DirectionalLight(0xfff0d0,2.2);sun.position.set(4,6,5);sun.castShadow=true;scene.add(sun);
+ var fill=new THREE.DirectionalLight(0xbfd8ff,0.6);fill.position.set(-5,3,-4);scene.add(fill);
+ requestAnimationFrame(frame);
+ say("Pick a GLB file to start.");
 }
-applyBg();
-$("bgBtn").onclick=function(){bgIdx=(bgIdx+1)%BGS.length;applyBg()};
-
-/* ---------- model state ---------- */
-var model=null, mixer=null, actions=[];
-var center=new THREE.Vector3(0,0.5,0), radius=1, boxSize=new THREE.Vector3(1,1,1), floorY=0;
-var modelName="";
-
-function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function fmtBytes(n){if(!n&&n!==0)return"—";
-  if(n<1024)return n+" B"; if(n<1048576)return (n/1024).toFixed(0)+" KB";
-  return (n/1048576).toFixed(1)+" MB"}
-function fmtNum(n){return n.toLocaleString("en-US")}
-
-function setLoading(name,pct){
-  $("loader").classList.add("show");
-  $("loadName").textContent="Loading "+name+" …";
-  if(pct==null){$("bar").style.width="35%";$("loadPct").textContent="…"}
-  else{$("bar").style.width=pct+"%";$("loadPct").textContent=Math.round(pct)+"%"}
-}
-function hideLoading(){$("loader").classList.remove("show")}
-
-function fitModel(obj){
-  var box=new THREE.Box3().setFromObject(obj);
-  box.getCenter(center); box.getSize(boxSize);
-  radius=Math.max(boxSize.length()/2,0.001);
-  floorY=box.min.y;
-  // ground disc under model
-  var R=Math.max(boxSize.x,boxSize.z)*1.15+radius*0.4;
-  disc.scale.set(R,R,1); disc.position.set(center.x,floorY-0.002,center.z);
-  ground.scale.set(R,R,1); ground.position.set(center.x,floorY+0.001,center.z);
-  // sun shadow frustum
-  sun.position.set(center.x+radius*2.2, floorY+radius*3.2, center.z+radius*1.4);
-  sun.target.position.copy(center);
-  var sc=sun.shadow.camera;
-  sc.left=-radius*2;sc.right=radius*2;sc.top=radius*2;sc.bottom=-radius*2;
-  sc.near=0.1;sc.far=radius*10;sc.updateProjectionMatrix();
-  camera.near=Math.max(radius/500,0.001); camera.far=radius*200;
-  camera.updateProjectionMatrix();
-  controls.target.copy(center);
-  controls.minDistance=radius*0.15; controls.maxDistance=radius*12;
-  if(scene.fog){scene.fog.near=radius*14;scene.fog.far=radius*60}
-  homeView();
-}
-function homeView(){
-  var d=radius*2.6;
-  camera.position.set(center.x+d*0.72, center.y+radius*0.75, center.z+d*0.72);
-  controls.target.copy(center); controls.update();
-}
-
-function installModel(gltf,name,bytes){
-  stopTour(true);
-  if(model){scene.remove(model)}
-  mixer=null; actions=[];
-  model=gltf.scene;
-  var tris=0,meshes=0;
-  model.traverse(function(o){
-    if(o.isMesh){
-      meshes++; o.castShadow=true; o.receiveShadow=true;
-      var g=o.geometry;
-      if(g){tris+= g.index? g.index.count/3 : (g.attributes.position?g.attributes.position.count/3:0)}
-    }
-  });
-  scene.add(model);
-  modelName=name;
-  if(gltf.animations&&gltf.animations.length){
-    mixer=new THREE.AnimationMixer(model);
-    gltf.animations.forEach(function(clip){
-      var a=mixer.clipAction(clip); a.play(); actions.push(a);
-    });
-  }
-  fitModel(model);
-  renderer.shadowMap.needsUpdate=true;
-  $("info").innerHTML="<b>"+esc(name)+"</b><br>"+fmtBytes(bytes)+" · "+fmtNum(Math.round(tris))+" triangles · "+
-    meshes+" parts"+(actions.length?"<br>🎬 "+actions.length+" animation"+(actions.length>1?"s":"")+" playing":"")+
-    "<br>Press ▶ PLAY for the auto tour";
-  hideLoading();
-}
-
-var loader=new THREE.GLTFLoader();
-var loadToken=0;
-function loadSample(url,name){
-  var token=++loadToken;
-  setLoading(name,0);
-  var SIZES={"Football":2442980,"CTB Bus":11290324,"New CTB Bus":11637128,"Car":10000100,"Coastal Part 01 Bolt":1227756,"Coastal Part 02 Clip":1204929,"Coastal Part 03 Lamp Horn":3067031,"Coastal Part 04 Buffer":3095647,"Coastal Part 05 Bogie":6964439};
-  loader.load(url,function(gltf){
-    if(token!==loadToken)return; /* a newer model was picked; ignore this stale load */
-    installModel(gltf,name,SIZES[name]||null);
-  },function(ev){
-    if(token!==loadToken)return;
-    if(ev.total)setLoading(name,ev.loaded/ev.total*100);
-    else setLoading(name,null);
-  },function(err){
-    if(token!==loadToken)return;
-    hideLoading(); toast("Could not load "+name+". "+(err&&err.message?err.message:""));
-  });
-}
-/* inbuilt GLB buttons: switch model on click (paths are relative to /studio/,
-   so ../assets/models/... resolves to the site-root assets folder) */
-document.querySelectorAll(".sample").forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll(".sample").forEach(function(x){x.classList.remove("on")});
-    b.classList.add("on");
-    loadSample(b.getAttribute("data-model"),b.getAttribute("data-name"));
-  };
-});
-
-/* ---------- auto tour ---------- */
-function P(x,y,z){return new THREE.Vector3(x,y,z)}
-function polar(angleDeg,dist,height){
-  var a=angleDeg*Math.PI/180;
-  return P(center.x+Math.sin(a)*dist, height, center.z+Math.cos(a)*dist);
-}
-var CHAPTERS=[
- {id:"orbit", name:"Orbit", sub:"Flying all the way around", dur:9,
-  pose:function(t){var a=35+t*330;
-    return{pos:polar(a,radius*2.5,center.y+radius*(0.55+0.35*Math.sin(t*Math.PI))),
-           tgt:center.clone()}}},
- {id:"drone", name:"Drone View", sub:"High above, looking down", dur:8,
-  pose:function(t){var a=200+t*180, d=radius*(2.4-1.1*t);
-    return{pos:polar(a,d,floorY+radius*(3.4-1.2*t)),tgt:center.clone()}}},
- {id:"front", name:"Front", sub:"Coming in from the front", dur:6,
-  pose:function(t){var d=radius*(3.0-1.15*t);
-    return{pos:P(center.x+radius*0.35*(1-t),center.y+radius*0.18,center.z+d),tgt:center.clone()}}},
- {id:"side", name:"Side", sub:"Tracking along the side", dur:7,
-  pose:function(t){var z=center.z+boxSize.z*0.9*(0.5-t)*1.6;
-    return{pos:P(center.x+radius*2.3,center.y+radius*0.25,z),tgt:P(center.x,center.y,z*0.35+center.z*0.65)}}},
- {id:"back", name:"Back", sub:"Around to the back", dur:6,
-  pose:function(t){var a=120+t*70;
-    return{pos:polar(a,radius*2.5,center.y+radius*0.5),tgt:center.clone()}}},
- {id:"detail", name:"Close Detail", sub:"Up close on the details", dur:8,
-  pose:function(t){var a=-40+t*200;
-    return{pos:polar(a,radius*1.25,center.y+radius*0.05+radius*0.3*Math.sin(t*Math.PI*2)),
-           tgt:center.clone()}}},
- {id:"inside", name:"Inside", sub:"Inside the model, looking around", dur:9,
-  pose:function(t){var a=t*360*Math.PI/180;
-    var eye=P(center.x,center.y+boxSize.y*0.12,center.z);
-    return{pos:eye,tgt:P(eye.x+Math.sin(a)*radius,eye.y+radius*0.06*Math.sin(t*Math.PI*2),eye.z+Math.cos(a)*radius)}}},
- {id:"walk", name:"Walk Around", sub:"Walking around at eye level", dur:10,
-  pose:function(t){var a=300+t*360;
-    var eyeY=floorY+Math.min(boxSize.y*0.55,radius*0.9)+Math.sin(t*Math.PI*10)*radius*0.012;
-    return{pos:polar(a,Math.max(radius*1.55,Math.max(boxSize.x,boxSize.z)*0.95),eyeY),
-           tgt:P(center.x,center.y,center.z)}}}
-];
-
-var tour={playing:false,paused:false,chapter:0,time:0,speed:1,fromPos:null,fromTgt:null,blend:1};
-var segsEl=$("segs"), segBtns=[];
-CHAPTERS.forEach(function(ch,i){
-  var b=document.createElement("button");b.type="button";
-  b.innerHTML='<span class="fill"></span><span class="lbl">'+ch.name+'</span>';
-  b.onclick=function(){goChapter(i);if(!tour.playing)startTour()};
-  segsEl.appendChild(b); segBtns.push(b);
-});
-function smooth(t){return t*t*(3-2*t)}
-function showChapter(){
-  var ch=CHAPTERS[tour.chapter];
-  var el=$("chapter");
-  el.querySelector(".name").textContent=ch.name;
-  el.querySelector(".sub").textContent=ch.sub;
-  el.classList.add("show");
-  clearTimeout(el._h); el._h=setTimeout(function(){el.classList.remove("show")},2600);
-  segBtns.forEach(function(b,i){b.classList.toggle("active",i===tour.chapter)});
-}
-function updatePlayBtn(){
-  var b=$("playBtn");
-  if(tour.playing&&!tour.paused){b.textContent="🎬 TOURING…";b.classList.add("playing")}
-  else if(tour.playing&&tour.paused){b.textContent="▶ RESUME";b.classList.remove("playing")}
-  else{b.textContent="▶ PLAY";b.classList.remove("playing")}
-  $("pauseBtn").textContent=tour.paused?"▶ Resume":"⏸ Pause";
-}
-function goChapter(i){
-  tour.chapter=(i+CHAPTERS.length)%CHAPTERS.length;
-  tour.time=0;
-  tour.fromPos=camera.position.clone();
-  tour.fromTgt=controls.target.clone();
-  tour.blend=0;
-  showChapter(); updateSegs();
-}
-function startTour(){
-  if(!model){toast("Pick an inbuilt GLB first");return}
-  tour.playing=true; tour.paused=false;
-  controls.autoRotate=false; $("spinBtn").classList.remove("on");
-  if(tour.time===0&&tour.blend>=1){tour.fromPos=camera.position.clone();
-    tour.fromTgt=controls.target.clone();tour.blend=0}
-  showChapter(); updatePlayBtn();
-}
-function stopTour(silent){
-  tour.playing=false;tour.paused=false;tour.chapter=0;tour.time=0;tour.blend=1;
-  $("chapter").classList.remove("show");
-  updatePlayBtn(); updateSegs();
-  if(!silent&&model)homeView();
-}
-$("playBtn").onclick=function(){
-  if(!tour.playing){tour.chapter=0;tour.time=0;startTour()}
-  else if(tour.paused){tour.paused=false;updatePlayBtn()}
-  else{tour.paused=true;updatePlayBtn()}
-};
-$("pauseBtn").onclick=function(){
-  if(!tour.playing){startTour();return}
-  tour.paused=!tour.paused; updatePlayBtn();
-};
-$("stopBtn").onclick=function(){stopTour(false)};
-$("nextBtn").onclick=function(){goChapter(tour.chapter+1);if(!tour.playing)startTour()};
-$("prevBtn").onclick=function(){goChapter(tour.chapter-1);if(!tour.playing)startTour()};
-$("speed").addEventListener("input",function(){
-  tour.speed=+this.value; $("speedVal").textContent=tour.speed.toFixed(1)+"×";
-});
-function updateSegs(){
-  segBtns.forEach(function(b,i){
-    var f=b.querySelector(".fill");
-    if(!tour.playing)f.style.width="0%";
-    else if(i<tour.chapter)f.style.width="100%";
-    else if(i===tour.chapter)f.style.width=(tour.time/CHAPTERS[i].dur*100)+"%";
-    else f.style.width="0%";
-  });
-}
-/* manual grab pauses the tour so the user is in control */
-renderer.domElement.addEventListener("pointerdown",function(){
-  if(tour.playing&&!tour.paused){tour.paused=true;updatePlayBtn();
-    toast("Tour paused — drag to look around, ▶ RESUME to continue")}
-});
-
-
-/* ---------- GLB -> VIDEO RENDER (like Android render app) ---------- */
-var rendering=false;
-$("renderToggle").onclick=function(){
-  var p=$("renderPanel"); p.style.display=(p.style.display==="none")?"block":"none";
-};
-function scriptPose(kind,t){
-  // t 0..1, returns {pos,tgt}
-  if(kind==="orbit"){
-    var a=35+t*360; return{pos:polar(a,radius*2.5,center.y+radius*0.65),tgt:center.clone()};
-  }
-  if(kind==="detail"){
-    var a2=-40+t*200,d=radius*(1.7-0.55*t);
-    return{pos:polar(a2,d,center.y+radius*0.15),tgt:center.clone()};
-  }
-  if(kind==="tour"){
-    var total=0; CHAPTERS.forEach(function(c){total+=c.dur});
-    var tt=t*total,acc=0;
-    for(var i=0;i<CHAPTERS.length;i++){
-      if(tt<=acc+CHAPTERS[i].dur||i===CHAPTERS.length-1)
-        return CHAPTERS[i].pose(Math.min(1,Math.max(0,(tt-acc)/CHAPTERS[i].dur)));
-      acc+=CHAPTERS[i].dur;
-    }
-  }
-  // macro: hard cut every 2.5s of a 20s base, scaled by t
-  var shots=8, idx=Math.min(shots-1,Math.floor(t*shots)), lt=t*shots-idx;
-  var angles=[25,70,-35,110,160,-90,45,20], dists=[1.35,1.15,1.5,1.2,1.6,1.25,1.8,2.5];
-  var heights=[0.25,0.45,0.1,0.35,0.55,0.2,0.7,0.65];
-  var ang=angles[idx]+lt*28, dist=radius*dists[idx]*(1.08-0.16*lt);
-  return{pos:polar(ang,dist,center.y+radius*heights[idx]),tgt:center.clone()};
-}
-async function audioTrack(file,ctx,dest,loop,gainVal){
-  if(!file)return null;
-  var buf=await ctx.decodeAudioData(await file.arrayBuffer());
-  var src=ctx.createBufferSource(); src.buffer=buf; src.loop=!!loop;
-  var g=ctx.createGain(); g.gain.value=gainVal;
-  src.connect(g); g.connect(dest); return src;
-}
-$("renderBtn").onclick=async function(){
-  if(rendering)return;
-  if(!model){toast("Pick an inbuilt GLB first");return}
-  if(!window.MediaRecorder||!renderer.domElement.captureStream){
-    toast("This browser cannot record video. Use Chrome.");return}
-  var dur=Math.max(3,Math.min(120,+$("durIn").value||20));
-  var fps=+$("fpsSel").value||30;
-  var res=$("resSel").value.split("x"), W=+res[0], H=+res[1];
-  var kind=$("scriptSel").value;
-  rendering=true; stopTour(true);
-  var btn=$("renderBtn"); btn.disabled=true; btn.textContent="🔴 RENDERING…";
-  $("downloadVideo").style.display="none";
-  $("renderBarOuter").style.display="block"; $("renderBar").style.width="0%";
-  var oldW=innerWidth, oldH=innerHeight, oldPR=renderer.getPixelRatio();
-  renderer.setPixelRatio(1); renderer.setSize(W,H,false);
-  renderer.domElement.style.width="100vw"; renderer.domElement.style.height="100vh";
-  renderer.domElement.style.objectFit="contain"; renderer.domElement.style.background="#000";
-  camera.aspect=W/H; camera.updateProjectionMatrix();
-  var stream=renderer.domElement.captureStream(fps);
-  var actx=null, sources=[];
-  try{
-    var nf=$("narrFile").files[0], sf=$("sfxFile").files[0];
-    if(nf||sf){
-      actx=new (window.AudioContext||window.webkitAudioContext)();
-      var dest=actx.createMediaStreamDestination();
-      var n=await audioTrack(nf,actx,dest,false,1.0); if(n)sources.push(n);
-      var x=await audioTrack(sf,actx,dest,true,0.7); if(x)sources.push(x);
-      dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
-    }
-  }catch(e){toast("Audio could not load — rendering video only")}
-  var mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]
-    .filter(function(m){return MediaRecorder.isTypeSupported(m)})[0]||"";
-  var rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:12000000});
-  var chunks=[]; rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
-  var done=new Promise(function(r){rec.onstop=r});
-  rec.start(250); sources.forEach(function(s){try{s.start()}catch(e){}});
-  var t0=performance.now();
-  await new Promise(function(resolve){
-    function step(){
-      var el=(performance.now()-t0)/1000, t=Math.min(1,el/dur);
-      var pose=scriptPose(kind,t);
-      camera.position.copy(pose.pos); controls.target.copy(pose.tgt);
-      camera.lookAt(controls.target);
-      if(mixer)mixer.update(1/fps);
-      renderer.render(scene,camera);
-      $("renderBar").style.width=(t*100)+"%";
-      $("renderStatus").textContent="Rendering "+modelName+" — "+el.toFixed(1)+"s / "+dur+"s · "+W+"×"+H+" · "+fps+" FPS";
-      if(t<1)requestAnimationFrame(step); else resolve();
-    }
-    step();
-  });
-  rec.stop(); await done;
-  sources.forEach(function(s){try{s.stop()}catch(e){}});
-  if(actx)actx.close();
-  var ext=(mime.indexOf("mp4")>=0)?"mp4":"webm";
-  var blob=new Blob(chunks,{type:mime||"video/webm"});
-  var url=URL.createObjectURL(blob);
-  var dl=$("downloadVideo");
-  dl.href=url; dl.download=(modelName||"3d-studio").replace(/[^a-z0-9]+/gi,"-")+"-render."+ext;
-  dl.textContent="⬇ Download Video ("+fmtBytes(blob.size)+")";
-  dl.style.display="block";
-  $("renderStatus").textContent="✅ Render done: "+dur+"s · "+W+"×"+H+" · "+fps+" FPS · "+fmtBytes(blob.size)+" · "+ext.toUpperCase();
-  renderer.setPixelRatio(oldPR); renderer.setSize(oldW,oldH);
-  renderer.domElement.style.width="";renderer.domElement.style.height="";
-  camera.aspect=oldW/oldH; camera.updateProjectionMatrix(); homeView();
-  btn.disabled=false; btn.textContent="🔴 RENDER VIDEO"; rendering=false;
-};
-
-/* ---------- tools ---------- */
-$("spinBtn").onclick=function(){
-  controls.autoRotate=!controls.autoRotate;
-  controls.autoRotateSpeed=1.6;
-  this.classList.toggle("on",controls.autoRotate);
-  if(controls.autoRotate&&tour.playing){tour.paused=true;updatePlayBtn()}
-};
-$("shotBtn").onclick=function(){
-  renderer.render(scene,camera);
-  var a=document.createElement("a");
-  a.download=(modelName||"3d-studio").replace(/\.[^.]+$/,"")+"-photo.png";
-  a.href=renderer.domElement.toDataURL("image/png");
-  a.click();
-};
-$("fullBtn").onclick=function(){
-  if(document.fullscreenElement)document.exitFullscreen();
-  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();
-};
-addEventListener("keydown",function(e){
-  if(e.code==="Space"){e.preventDefault();$("playBtn").click()}
-  else if(e.key==="ArrowRight")$("nextBtn").click();
-  else if(e.key==="ArrowLeft")$("prevBtn").click();
-});
-addEventListener("resize",function(){
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
-});
-
-/* ---------- main loop ---------- */
-var lastT=performance.now();
 function frame(){
-  requestAnimationFrame(frame);
-  var nowT=performance.now(); var dt=Math.min((nowT-lastT)/1000,0.05); lastT=nowT;
-  try{
-    if(mixer&&!(tour.playing&&tour.paused))mixer.update(dt);
-    if(tour.playing&&!tour.paused&&model){
-      var ch=CHAPTERS[tour.chapter];
-      tour.time+=dt*tour.speed;
-      if(tour.time>=ch.dur){
-        if(tour.chapter>=CHAPTERS.length-1){
-          // loop the tour from the top
-          tour.chapter=0;tour.time=0;
-          tour.fromPos=camera.position.clone();tour.fromTgt=controls.target.clone();tour.blend=0;
-          showChapter();
-        }else goChapter(tour.chapter+1);
-        ch=CHAPTERS[tour.chapter];
-      }
-      var t=Math.min(tour.time/ch.dur,1);
-      var pose=ch.pose(smooth(Math.min(t*1.06,1))*0.15+t*0.85);
-      if(tour.blend<1){
-        tour.blend=Math.min(1,tour.blend+dt*tour.speed/1.4);
-        var k=smooth(tour.blend);
-        camera.position.lerpVectors(tour.fromPos,pose.pos,k);
-        controls.target.lerpVectors(tour.fromTgt,pose.tgt,k);
-      }else{
-        camera.position.copy(pose.pos);
-        controls.target.copy(pose.tgt);
-      }
-      camera.lookAt(controls.target);
-      updateSegs();
-    }else{
-      controls.update();
-    }
-    renderer.render(scene,camera);
-  }catch(err){/* keep loop alive */}
+ requestAnimationFrame(frame);
+ if(!renderer)return;
+ var dur=Math.max(1,parseFloat($("dur").value)||20);
+ var t=((performance.now()-previewStart)/1000)%dur;
+ if(ctx&&scriptObj&&scriptObj.update&&!rendering){
+   try{scriptObj.update(ctx,t,Math.floor(t*30))}catch(e){}
+ }else if(model&&!rendering){
+   var s=Math.max(box.getSize(new THREE.Vector3()).length(),0.001);
+   var a=performance.now()/4000;
+   camera.position.set(center.x+Math.sin(a)*s*1.1,center.y+s*0.45,center.z+Math.cos(a)*s*1.1);
+   camera.lookAt(center);
+ }
+ renderer.render(scene,camera);
 }
-frame();
-updatePlayBtn();
-
-/* start with the football so PLAY works immediately */
-addEventListener("load",function(){setTimeout(function(){loadSample("../assets/models/football.glb","Football")},400)});
+function synth(type,opts){
+ if(!audioCtx||!audioDest)return;
+ opts=opts||{};var vol=(opts.volume==null?0.6:opts.volume)*sfxVol;
+ var pitch=opts.pitch||1,durS=opts.duration||0.5,t0=audioCtx.currentTime;
+ var g=audioCtx.createGain();g.gain.value=vol;
+ if(audioCtx.createStereoPanner){var p=audioCtx.createStereoPanner();p.pan.value=opts.pan||0;g.connect(p);p.connect(audioDest)}else g.connect(audioDest);
+ function tone(f0,f1,type2,d){var o=audioCtx.createOscillator(),og=audioCtx.createGain();
+  o.type=type2;o.frequency.setValueAtTime(f0*pitch,t0);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1*pitch),t0+d);
+  og.gain.setValueAtTime(1,t0);og.gain.exponentialRampToValueAtTime(0.001,t0+d);
+  o.connect(og);og.connect(g);o.start(t0);o.stop(t0+d+0.05)}
+ function noise(f0,f1,d){var len=Math.floor(audioCtx.sampleRate*d),buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),
+  ch=buf.getChannelData(0);for(var i=0;i<len;i++)ch[i]=Math.random()*2-1;
+  var src=audioCtx.createBufferSource();src.buffer=buf;
+  var f=audioCtx.createBiquadFilter();f.type="bandpass";f.Q.value=1.1;
+  f.frequency.setValueAtTime(f0*pitch,t0);f.frequency.exponentialRampToValueAtTime(Math.max(40,f1*pitch),t0+d);
+  var ng=audioCtx.createGain();ng.gain.setValueAtTime(1,t0);ng.gain.exponentialRampToValueAtTime(0.001,t0+d);
+  src.connect(f);f.connect(ng);ng.connect(g);src.start(t0)}
+ if(type==="whoosh")noise(400,1800,durS);
+ else if(type==="thud")tone(120,45,"sine",Math.max(durS,0.4));
+ else if(type==="click")tone(1400,900,"square",0.08);
+ else if(type==="pop")tone(500,150,"sine",0.18);
+ else if(type==="boing")tone(180,520,"sine",0.45);
+ else if(type==="chime"){tone(1046,1046,"sine",1.1);tone(1568,1568,"sine",0.9)}
+ else if(type==="splash")noise(900,300,0.7);
+ else if(type==="slide")noise(600,1400,durS);
+ else if(type==="horn")tone(220,220,"sawtooth",Math.max(durS,0.7));
+ else if(type==="chirp")tone(2400,3200,"sine",0.22);
+ else tone(700,500,"sine",durS);
 }
+function makeCtx(dur,fps){
+ firedOnce={};
+ ctx={THREE:THREE,scene:scene,camera:camera,renderer:renderer,model:model,
+  box:box,center:center,duration:dur,fps:fps,
+  setAutoSfx:function(){},
+  setSfxVolume:function(v){sfxVol=v},
+  sfx:function(type,opts){synth(type,opts)},
+  sfxOnce:function(id,type,opts){if(firedOnce[id])return;firedOnce[id]=true;synth(type,opts)}};
+ return ctx;
+}
+function runScriptSetup(dur,fps){
+ scriptObj=null;
+ if(!scriptCode)return true;
+ try{
+  var factory=new Function(scriptCode+"\n;return {setup:(typeof setup!=='undefined'?setup:null),update:(typeof update!=='undefined'?update:null),sfxCues:(typeof sfxCues!=='undefined'?sfxCues:null)};");
+  scriptObj=factory();
+  makeCtx(dur,fps);
+  if(scriptObj.setup)scriptObj.setup(ctx);
+  return true;
+ }catch(e){say("❌ Script error: "+e.message);scriptObj=null;return false}
+}
+$("glbFile").addEventListener("change",function(){
+ var f=this.files[0];if(!f||!THREE)return;
+ $("glbName").textContent=f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";
+ $("glbSlot").classList.add("filled");say("Loading GLB…");
+ var url=URL.createObjectURL(f);
+ new THREE.GLTFLoader().load(url,function(g){
+  if(model)scene.remove(model);
+  model=g.scene;scene.add(model);
+  box=new THREE.Box3().setFromObject(model);
+  center=box.getCenter(new THREE.Vector3());
+  var size=box.getSize(new THREE.Vector3());
+  var s=Math.max(size.x,size.y,size.z,0.001);
+  camera.near=s*0.005;camera.far=s*100;camera.updateProjectionMatrix();
+  previewStart=performance.now();
+  var dur=Math.max(1,parseFloat($("dur").value)||20);
+  if(scriptCode)runScriptSetup(dur,30);
+  say("✅ GLB loaded: "+f.name+" — preview running. Pick script/audio or press RENDER VIDEO.");
+  URL.revokeObjectURL(url);
+ },function(ev){if(ev.total)say("Loading GLB… "+Math.round(ev.loaded/ev.total*100)+"%")},
+ function(e){say("❌ GLB load error: "+(e&&e.message?e.message:e))});
+});
+$("jsFile").addEventListener("change",function(){
+ var f=this.files[0];if(!f)return;
+ $("jsName").textContent=f.name;$("jsSlot").classList.add("filled");
+ f.text().then(function(code){
+  scriptCode=code;previewStart=performance.now();
+  if(model){var dur=Math.max(1,parseFloat($("dur").value)||20);
+   if(runScriptSetup(dur,30))say("✅ Script loaded: "+f.name+" — preview running with your script.");}
+  else say("✅ Script loaded: "+f.name+" — now pick a GLB.");
+ });
+});
+$("narFile").addEventListener("change",function(){narFile=this.files[0]||null;
+ $("narName").textContent=narFile?narFile.name:"No narrator file (optional)";
+ $("narSlot").classList.toggle("filled",!!narFile)});
+$("sfxFile").addEventListener("change",function(){sfxFile=this.files[0]||null;
+ $("sfxName").textContent=sfxFile?sfxFile.name:"No SFX file (optional)";
+ $("sfxSlot").classList.toggle("filled",!!sfxFile)});
+$("stopBtn").addEventListener("click",function(){stopFlag=true;say("Stopping…")});
+$("renderBtn").addEventListener("click",async function(){
+ if(rendering)return;
+ if(!model){say("⚠️ Pick a GLB file first.");return}
+ var dur=Math.min(600,Math.max(1,parseFloat($("dur").value)||20));
+ var fps=parseInt($("fps").value,10)||30;
+ var wh=$("res").value.split("x"),W=parseInt(wh[0],10),H=parseInt(wh[1],10);
+ var cv=$("cv");cv.width=W;cv.height=H;cv.style.aspectRatio=W+"/"+H;
+ renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
+ if(scriptCode&&!runScriptSetup(dur,fps))return;
+ if(!scriptCode)makeCtx(dur,fps);
+ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ audioDest=audioCtx.createMediaStreamDestination();
+ var sources=[];
+ async function addAudio(file,vol,loop){
+  if(!file)return;
+  var buf=await audioCtx.decodeAudioData(await file.arrayBuffer());
+  var src=audioCtx.createBufferSource();src.buffer=buf;src.loop=!!loop;
+  var g=audioCtx.createGain();g.gain.value=vol;
+  src.connect(g);g.connect(audioDest);sources.push(src);
+ }
+ try{await addAudio(narFile,1.0,false);await addAudio(sfxFile,0.7,true)}
+ catch(e){say("⚠️ Audio file could not be decoded, rendering without it: "+e.message)}
+ var stream=cv.captureStream(fps);
+ audioDest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
+ var mime=["video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]
+  .filter(function(m){return window.MediaRecorder&&MediaRecorder.isTypeSupported(m)})[0];
+ if(!mime){say("❌ This browser cannot record video (MediaRecorder missing). Use Chrome.");return}
+ var ext=mime.indexOf("mp4")>=0?"mp4":"webm";
+ var rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:12000000,audioBitsPerSecond:192000});
+ var chunks=[];rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+ rendering=true;stopFlag=false;
+ $("renderBtn").disabled=true;$("stopBtn").style.display="block";
+ $("barWrap").style.display="block";$("dl").style.display="none";$("outVid").style.display="none";
+ var cues=(scriptObj&&scriptObj.sfxCues)?scriptObj.sfxCues.slice():[];
+ var cueDone={};
+ rec.start(250);
+ sources.forEach(function(s){try{s.start()}catch(e){}});
+ var t0=performance.now(),frameNo=0;
+ say("🔴 Rendering "+dur+"s at "+W+"×"+H+" / "+fps+" FPS… keep tab open.");
+ function tick(){
+  var t=(performance.now()-t0)/1000;
+  if(stopFlag||t>=dur){rec.stop();sources.forEach(function(s){try{s.stop()}catch(e){}});return}
+  cues.forEach(function(c,i){if(t>=c.at&&!cueDone[i]){cueDone[i]=true;synth(c.type,c)}});
+  if(scriptObj&&scriptObj.update){
+   try{scriptObj.update(ctx,t,frameNo)}catch(e){say("❌ Script error at "+t.toFixed(1)+"s: "+e.message);stopFlag=true}
+  }else if(model){
+   var s=Math.max(box.getSize(new THREE.Vector3()).length(),0.001);
+   var a=t*0.5;
+   camera.position.set(center.x+Math.sin(a)*s*1.1,center.y+s*0.45,center.z+Math.cos(a)*s*1.1);
+   camera.lookAt(center);
+  }
+  renderer.render(scene,camera);
+  frameNo++;
+  $("bar").style.width=Math.min(100,t/dur*100)+"%";
+  if(frameNo%15===0)say("🔴 Rendering… "+t.toFixed(1)+"s / "+dur+"s");
+  requestAnimationFrame(tick);
+ }
+ rec.onstop=function(){
+  rendering=false;$("renderBtn").disabled=false;$("stopBtn").style.display="none";
+  $("bar").style.width="100%";
+  var blob=new Blob(chunks,{type:mime});
+  var url=URL.createObjectURL(blob);
+  var dl=$("dl");dl.href=url;dl.download="3d-studio-render."+ext;dl.style.display="block";
+  dl.textContent="⬇ Download Video ("+(blob.size/1048576).toFixed(1)+" MB "+ext.toUpperCase()+")";
+  var v=$("outVid");v.src=url;v.style.display="block";
+  say("✅ Render done: "+(blob.size/1048576).toFixed(1)+" MB "+ext.toUpperCase()+" — tap Download Video.");
+  if(audioCtx)audioCtx.close();audioCtx=null;audioDest=null;
+  previewStart=performance.now();
+ };
+ requestAnimationFrame(tick);
+});
 var ts=document.createElement("script");
-ts.src="assets/three.min.js";
-ts.onload=boot;
-ts.onerror=function(){var t=document.getElementById("toast");t.textContent="Could not load the 3D engine";t.style.display="block"};
+ts.src="assets/three.min.js";ts.onload=boot;
+ts.onerror=function(){say("❌ Could not load the 3D engine (assets/three.min.js)")};
 document.head.appendChild(ts);
 })();
 </script>
